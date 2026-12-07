@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings - Akrivia Logout &amp; Break Calculator</title>
+  <link rel="stylesheet" href="../popup/popup.css">
+</head>
+<body>
+  <main class="options">
+    <header>
+      <div class="brand">
+        <img src="../../icons/icon48.png" alt="">
+        <div>
+          <h1>Logout &amp; Break Calculator</h1>
+          <p>Settings are saved automatically and synced with your Chrome profile.</p>
+        </div>
+      </div>
+    </header>
+
+    <form id="form" novalidate>
+      <section class="card" aria-labelledby="h-work">
+        <h2 id="h-work">Work targets</h2>
+
+        <div class="field">
+          <div class="label" id="l-mode">Calculation mode
+            <small>Net: required work excluding breaks. Gross: shift length from first In, plus any break beyond the allowance.</small>
+          </div>
+          <div class="seg-ctl" role="radiogroup" aria-labelledby="l-mode">
+            <label><input type="radio" name="mode" value="net"><span>Net</span></label>
+            <label><input type="radio" name="mode" value="gross"><span>Gross shift</span></label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label" id="l-required">Required work (net)
+            <small>Work time needed per day, not counting breaks.</small>
+          </div>
+          <div class="duration" role="group" aria-labelledby="l-required">
+            <input type="number" min="0" max="23" data-dur="requiredMinutes" data-part="h" aria-label="Required work hours"> h
+            <input type="number" min="0" max="59" data-dur="requiredMinutes" data-part="m" aria-label="Required work minutes"> m
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label" id="l-break">Allowed break
+            <small>Break Left turns red once you go past this.</small>
+          </div>
+          <div class="duration" role="group" aria-labelledby="l-break">
+            <input type="number" min="0" max="23" data-dur="allowedBreakMinutes" data-part="h" aria-label="Allowed break hours"> h
+            <input type="number" min="0" max="59" data-dur="allowedBreakMinutes" data-part="m" aria-label="Allowed break minutes"> m
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label" id="l-shift">Shift length (gross mode fallback)
+            <small>Used only when the page does not show the shift duration (e.g. "09hrs 30mins").</small>
+          </div>
+          <div class="duration" role="group" aria-labelledby="l-shift">
+            <input type="number" min="0" max="23" data-dur="shiftMinutes" data-part="h" aria-label="Shift hours"> h
+            <input type="number" min="0" max="59" data-dur="shiftMinutes" data-part="m" aria-label="Shift minutes"> m
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="halfDay">Half-day today
+            <small>Uses the half-day target below (always net). Also available on the floating card.</small>
+          </label>
+          <span class="toggle"><input type="checkbox" id="halfDay" name="halfDay"><span></span></span>
+        </div>
+
+        <div class="field">
+          <div class="label" id="l-half">Half-day target</div>
+          <div class="duration" role="group" aria-labelledby="l-half">
+            <input type="number" min="0" max="23" data-dur="halfDayMinutes" data-part="h" aria-label="Half-day hours"> h
+            <input type="number" min="0" max="59" data-dur="halfDayMinutes" data-part="m" aria-label="Half-day minutes"> m
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-notify">
+        <h2 id="h-notify">Notifications</h2>
+        <div class="field">
+          <label for="notifyReminder">Reminder before logout
+            <small>A heads-up shortly before your expected logout.</small>
+          </label>
+          <span class="toggle"><input type="checkbox" id="notifyReminder" name="notifyReminder"><span></span></span>
+        </div>
+        <div class="field">
+          <label for="reminderMinutes">Remind me this many minutes before</label>
+          <input type="number" id="reminderMinutes" name="reminderMinutes" min="1" max="120">
+        </div>
+        <div class="field">
+          <label for="notifyDone">Target completed
+            <small>"Target completed - you can log out".</small>
+          </label>
+          <span class="toggle"><input type="checkbox" id="notifyDone" name="notifyDone"><span></span></span>
+        </div>
+        <div class="field">
+          <label for="notifyBreak">Break limit reached
+            <small>While you are on a break and pass the allowance.</small>
+          </label>
+          <span class="toggle"><input type="checkbox" id="notifyBreak" name="notifyBreak"><span></span></span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-look">
+        <h2 id="h-look">Appearance</h2>
+        <div class="field">
+          <label for="theme">Theme</label>
+          <select id="theme" name="theme">
+            <option value="auto">Auto (match system)</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="label" id="l-fmt">Time format</div>
+          <div class="seg-ctl" role="radiogroup" aria-labelledby="l-fmt">
+            <label><input type="radio" name="timeFormat" value="12"><span>12-hour</span></label>
+            <label><input type="radio" name="timeFormat" value="24"><span>24-hour</span></label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="showCard">Show floating card on Akrivia
+            <small>Badge and notifications keep working when hidden.</small>
+          </label>
+          <span class="toggle"><input type="checkbox" id="showCard" name="showCard"><span></span></span>
+        </div>
+        <div class="field">
+          <div class="label">Card position
+            <small>Move the card back to the bottom-right corner.</small>
+          </div>
+          <button class="btn ghost" type="button" id="reset-position">Reset position</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-data">
+        <h2 id="h-data">Data</h2>
+        <div class="field">
+          <div class="label">Reset settings
+            <small>Restore every setting above to its default.</small>
+          </div>
+          <button class="btn ghost" type="button" id="reset-settings">Restore defaults</button>
+        </div>
+        <div class="field">
+          <div class="label">History
+            <small>Daily summaries stored on this computer (last 45 days).</small>
+          </div>
+          <button class="btn danger" type="button" id="clear-history">Clear history</button>
+        </div>
+      </section>
+    </form>
+
+    <p class="privacy">Everything runs locally in your browser. No data is ever sent anywhere.</p>
+    <div class="saved" id="saved" role="status" aria-live="polite">Saved</div>
+  </main>
+  <script src="../shared/defaults.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

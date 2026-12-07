@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Akrivia Logout &amp; Break Calculator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="popup">
+    <header>
+      <div class="brand">
+        <img src="../../icons/icon48.png" alt="">
+        <div>
+          <h1>Logout Calculator</h1>
+          <p id="today-date"></p>
+        </div>
+      </div>
+      <span class="chip" id="status-chip" data-status="none">No data</span>
+    </header>
+
+    <section class="card" id="summary" aria-labelledby="summary-label" hidden>
+      <div class="hero-row">
+        <div>
+          <div class="eyebrow" id="summary-label">Expected logout</div>
+          <div class="big" id="logout">--:--</div>
+        </div>
+      </div>
+      <div class="countdown" id="countdown" aria-live="polite"></div>
+      <div class="progress" role="progressbar" aria-label="Progress toward target" aria-valuemin="0" aria-valuemax="100" id="progress"><span id="progress-bar" style="width:0%"></span></div>
+      <div class="stats">
+        <div><div class="k">First In</div><div class="v" id="first-in">--</div></div>
+        <div><div class="k">Worked</div><div class="v" id="worked">--</div></div>
+        <div><div class="k">Break</div><div class="v" id="break">--</div></div>
+      </div>
+    </section>
+
+    <section class="card empty" id="empty">
+      <strong>No live data for today</strong>
+      <p>Open your Akrivia attendance page to see today's logout time.</p>
+      <button class="btn" type="button" id="open-akrivia">Open attendance page</button>
+    </section>
+
+    <section class="card" aria-labelledby="history-title">
+      <h2 id="history-title">Last 7 days</h2>
+      <table id="history" hidden>
+        <thead><tr><th scope="col">Day</th><th scope="col">In</th><th scope="col">Worked</th><th scope="col">Break</th><th scope="col">Logout</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="history-empty" class="muted">History builds up as you use the extension.</p>
+    </section>
+
+    <div class="row-actions">
+      <button class="btn ghost" type="button" id="toggle-card"></button>
+      <button class="btn" type="button" id="open-options">Settings</button>
+    </div>
+  </main>
+  <script src="../shared/defaults.js"></script>
+  <script src="../content/calculator.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
