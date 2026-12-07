@@ -1,76 +1,88 @@
 /**
- * Background service worker (Manifest V3).
+ * Background service worker (Manifest V3), v2.
  *
- * - Receives today's state from the content script.
- * - Keeps the toolbar badge up to date (every minute, via chrome.alarms).
- * - Schedules notifications: reminder before logout, target completed,
- *   break limit reached.
- * - Stores each day's summary in chrome.storage.local (history).
+ * - Toolbar badge (updated every minute via chrome.alarms)
+ * - Smart reminders: pre-logout (with snooze), target completed, break over
+ *   limit, "on break for N min" nudge, forgot-to-punch-in; quiet hours.
+ * - 60-day history in chrome.storage.local (live + calendar-filled days)
+ * - Keyboard command to toggle the floating card
+ * - Settings migration on update
  *
  * Nothing leaves the browser.
  */
 'use strict';
 
-importScripts('../shared/defaults.js');
-const D = self.AkriviaDefaults;
+importScripts('../shared/storage.js', '../shared/i18n.js');
+const ST = self.AkriviaStorage;
+const I18N = self.AkriviaI18n;
+const t = I18N.t;
 
-const ALARM_BADGE = 'badge-tick';
-const ALARM_REMINDER = 'notify-reminder';
-const ALARM_DONE = 'notify-done';
-const ALARM_BREAK = 'notify-break';
-const HISTORY_KEEP_DAYS = 45;
-const STALE_MS = 18 * 3600 * 1000; // ignore state older than this
+const A = {
+  BADGE: 'badge-tick',
+  REMINDER: 'notify-reminder',
+  SNOOZE: 'notify-snooze',
+  DONE: 'notify-done',
+  BREAK: 'notify-break',
+  NUDGE: 'notify-nudge',
+  FORGOT: 'notify-forgot'
+};
+const STALE_MS = 18 * 3600 * 1000;
 const ICON = chrome.runtime.getURL('icons/icon128.png');
+
+const fmtShort = (sec) => {
+  const s = Math.max(0, Math.round(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm';
+};
 
 /* ------------------------------- helpers -------------------------------- */
 
-function todayKey(ms) {
-  const d = new Date(ms || Date.now());
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-
-async function getSettings() {
-  return D.withDefaults(await chrome.storage.sync.get(null));
+async function settingsNow() {
+  const s = await ST.loadSettings();
+  I18N.setLocale(s.language);
+  return s;
 }
 
 async function getLiveState() {
   const { liveState } = await chrome.storage.local.get('liveState');
   if (!liveState || Date.now() - liveState.updatedAt > STALE_MS) return null;
-  // A state from an earlier date is still valid during a night shift, but
-  // not once its logout time is long past.
-  if (liveState.date !== todayKey() && Date.now() - liveState.logoutAt > 6 * 3600 * 1000) return null;
+  if (liveState.date !== ST.dateKey(new Date()) && Date.now() - liveState.logoutAt > 6 * 3600 * 1000) return null;
   return liveState;
 }
 
-/** Notification flags so each notification fires at most once per day. */
-async function wasNotified(kind, date) {
+async function flags(date) {
   const { notified } = await chrome.storage.local.get('notified');
-  return Boolean(notified && notified.date === date && notified[kind]);
+  return notified && notified.date === date ? notified : { date };
+}
+async function setFlag(date, key, value) {
+  const f = await flags(date);
+  f[key] = value === undefined ? true : value;
+  await chrome.storage.local.set({ notified: f });
 }
 
-async function markNotified(kind, date) {
-  const { notified } = await chrome.storage.local.get('notified');
-  const next = notified && notified.date === date ? notified : { date };
-  next[kind] = true;
-  await chrome.storage.local.set({ notified: next });
+function quiet(settings) {
+  const d = new Date();
+  return ST.inQuietHours(settings, d.getHours() * 60 + d.getMinutes());
 }
 
-async function clearNotified(kind, date) {
-  const { notified } = await chrome.storage.local.get('notified');
-  if (notified && notified.date === date && notified[kind]) {
-    delete notified[kind];
-    await chrome.storage.local.set({ notified });
+async function notify(kind, title, message, buttons) {
+  const settings = await settingsNow();
+  if (quiet(settings)) return false;
+  const opts = { type: 'basic', iconUrl: ICON, title, message, priority: 2 };
+  if (buttons) opts.buttons = buttons;
+  try {
+    await chrome.notifications.create(kind + ':' + Date.now(), opts);
+  } catch (_) {
+    // Some platforms reject buttons; retry without them.
+    try { delete opts.buttons; await chrome.notifications.create(kind + ':' + Date.now(), opts); } catch (__) { return false; }
   }
+  return true;
 }
 
-function notify(id, title, message) {
-  return chrome.notifications.create(id + '-' + Date.now(), {
-    type: 'basic',
-    iconUrl: ICON,
-    title,
-    message,
-    priority: 2
-  }).catch(() => {});
+function scheduleAt(name, when) {
+  if (when && when > Date.now() + 1000) chrome.alarms.create(name, { when });
+  else chrome.alarms.clear(name);
 }
 
 /* -------------------------------- badge --------------------------------- */
@@ -79,110 +91,33 @@ async function updateBadge() {
   const state = await getLiveState();
   if (!state) {
     await chrome.action.setBadgeText({ text: '' });
-    await chrome.action.setTitle({ title: 'Akrivia Logout & Break Calculator' });
+    await chrome.action.setTitle({ title: t('app.fullName') });
     return;
   }
   const now = Date.now();
-  // While punched in, count down to the logout time. On a break the
-  // remaining work is frozen until you return.
   let remaining = state.status === 'break' ? state.remainingSec : Math.max(0, Math.round((state.logoutAt - now) / 1000));
   if (state.status === 'done') remaining = 0;
-
   let text;
   let color;
   if (remaining <= 0) {
     text = '✓';
-    color = '#22a06b';
+    color = '#157347';
   } else {
     const h = Math.floor(remaining / 3600);
     const m = Math.floor((remaining % 3600) / 60);
     text = h > 0 ? h + ':' + String(m).padStart(2, '0') : m + 'm';
-    color = state.status === 'break' ? '#f08c2e' : '#5b4fcf';
+    color = state.status === 'break' ? '#9a4d00' : '#5b4fcf';
   }
   await chrome.action.setBadgeBackgroundColor({ color });
   if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#ffffff' });
   await chrome.action.setBadgeText({ text });
   await chrome.action.setTitle({
-    title: remaining <= 0
-      ? 'Target completed - you can log out'
-      : 'Logout at ' + (state.labels && state.labels.logout) + (state.status === 'break' ? ' (if you return now)' : '')
+    title: remaining <= 0 ? t('badge.title.done')
+      : t(state.status === 'break' ? 'badge.title.break' : 'badge.title.remaining', { time: state.labels.logout })
   });
 }
 
-/* ------------------------------ scheduling ------------------------------ */
-
-function scheduleAt(name, when) {
-  if (when && when > Date.now() + 1000) chrome.alarms.create(name, { when });
-  else chrome.alarms.clear(name);
-}
-
-async function handleState(state) {
-  if (!state || typeof state.logoutAt !== 'number') return;
-  const prev = (await chrome.storage.local.get('liveState')).liveState;
-  await chrome.storage.local.set({ liveState: state });
-  await saveHistory(state);
-
-  const settings = await getSettings();
-  const date = state.date;
-
-  // Logout moved later (more break taken): allow the reminder again.
-  if (prev && prev.date === date && state.logoutAt - prev.logoutAt > 60 * 1000 && state.status !== 'done') {
-    await clearNotified('reminder', date);
-    await clearNotified('done', date);
-  }
-
-  // Reminder N minutes before logout (only meaningful while working).
-  if (settings.notifyReminder && state.status === 'working') {
-    scheduleAt(ALARM_REMINDER, state.logoutAt - settings.reminderMinutes * 60 * 1000);
-  } else {
-    chrome.alarms.clear(ALARM_REMINDER);
-  }
-
-  // Target completed.
-  if (settings.notifyDone) {
-    if (state.status === 'done') await fire('done');
-    else if (state.status === 'working') scheduleAt(ALARM_DONE, state.logoutAt);
-    else chrome.alarms.clear(ALARM_DONE);
-  } else {
-    chrome.alarms.clear(ALARM_DONE);
-  }
-
-  // Break limit reached while on break.
-  if (settings.notifyBreak && state.status === 'break' && state.breakLimitAt) {
-    if (state.breakLimitAt <= Date.now()) await fire('break');
-    else scheduleAt(ALARM_BREAK, state.breakLimitAt);
-  } else {
-    chrome.alarms.clear(ALARM_BREAK);
-    if (state.status !== 'break') await clearNotified('break', date); // next break can notify again
-  }
-
-  await updateBadge();
-}
-
-/** Show a notification if it still applies and has not been shown today. */
-async function fire(kind) {
-  const state = await getLiveState();
-  if (!state) return;
-  const settings = await getSettings();
-  if (await wasNotified(kind, state.date)) return;
-  const now = Date.now();
-
-  if (kind === 'reminder') {
-    if (!settings.notifyReminder || state.status !== 'working') return;
-    const mins = Math.max(1, Math.round((state.logoutAt - now) / 60000));
-    await notify('reminder', mins + ' minute' + (mins === 1 ? '' : 's') + ' to logout', 'Your expected logout time is ' + state.labels.logout + '.');
-  } else if (kind === 'done') {
-    if (!settings.notifyDone || (state.status !== 'done' && state.logoutAt > now + 30 * 1000)) return;
-    if (state.status === 'break') return;
-    await notify('done', 'Target completed — you can log out', 'You reached your ' + (state.halfDay ? 'half-day ' : '') + 'target at ' + state.labels.logout + '.');
-  } else if (kind === 'break') {
-    if (!settings.notifyBreak || state.status !== 'break') return;
-    await notify('break', 'Break limit reached', 'You have used your ' + Math.round(state.allowedBreakSec / 60) + ' min break allowance. Time to head back!');
-  }
-  await markNotified(kind, state.date);
-}
-
-/* -------------------------------- history -------------------------------- */
+/* ------------------------------- history -------------------------------- */
 
 async function saveHistory(state) {
   const { history = {} } = await chrome.storage.local.get('history');
@@ -196,61 +131,164 @@ async function saveHistory(state) {
     targetWorkSec: state.targetWorkSec,
     overtimeSec: state.overtimeSec,
     status: state.status,
-    halfDay: Boolean(state.halfDay),
+    profile: state.profileName,
+    lateSec: state.lateSec || 0,
+    needsRegularization: Boolean(state.needsRegularization),
+    source: 'live',
     updatedAt: state.updatedAt
   };
+  await chrome.storage.local.set({ history: prune(history) });
+}
+
+function prune(history) {
   const keys = Object.keys(history).sort();
-  while (keys.length > HISTORY_KEEP_DAYS) delete history[keys.shift()];
-  await chrome.storage.local.set({ history });
+  while (keys.length > ST.HISTORY_DAYS) delete history[keys.shift()];
+  return history;
+}
+
+/** Fill days we never saw live with the calendar's daily hours. */
+async function mergeCalendar(days) {
+  if (!Array.isArray(days) || !days.length) return;
+  const { history = {} } = await chrome.storage.local.get('history');
+  let changed = false;
+  for (const d of days) {
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !Number.isFinite(d.workedSec)) continue;
+    const cur = history[d.date];
+    if (cur && cur.source === 'live') continue;
+    if (cur && cur.workedSec === d.workedSec) continue;
+    history[d.date] = { date: d.date, workedSec: d.workedSec, calendarStatus: d.status || null, source: 'calendar', updatedAt: Date.now() };
+    changed = true;
+  }
+  if (changed) await chrome.storage.local.set({ history: prune(history) });
+}
+
+/* ------------------------------ scheduling ------------------------------ */
+
+async function handleState(state) {
+  if (!state || typeof state.logoutAt !== 'number') return;
+  const prev = (await chrome.storage.local.get('liveState')).liveState;
+  await chrome.storage.local.set({ liveState: state });
+  await saveHistory(state);
+  const settings = await settingsNow();
+  const date = state.date;
+
+  // Logout moved later (more break): let the reminder fire again.
+  if (prev && prev.date === date && state.logoutAt - prev.logoutAt > 60 * 1000 && state.status !== 'done') {
+    await setFlag(date, 'reminder', false);
+  }
+
+  if (settings.notifyReminder && state.status === 'working') scheduleAt(A.REMINDER, state.logoutAt - settings.reminderMinutes * 60 * 1000);
+  else chrome.alarms.clear(A.REMINDER);
+
+  if (settings.notifyDone) {
+    if (state.status === 'done') await fire('done');
+    else if (state.status === 'working') scheduleAt(A.DONE, state.logoutAt);
+    else chrome.alarms.clear(A.DONE);
+  } else chrome.alarms.clear(A.DONE);
+
+  if (state.status === 'break') {
+    if (settings.notifyBreak && state.breakLimitAt) {
+      if (state.breakLimitAt <= Date.now()) await fire('break');
+      else scheduleAt(A.BREAK, state.breakLimitAt);
+    }
+    if (settings.notifyBreakNudge && state.breakStartAt) {
+      const at = state.breakStartAt + settings.breakNudgeMinutes * 60 * 1000;
+      if (at <= Date.now()) await fire('nudge');
+      else scheduleAt(A.NUDGE, at);
+    }
+  } else {
+    chrome.alarms.clear(A.BREAK);
+    chrome.alarms.clear(A.NUDGE);
+    await setFlag(date, 'break', false); // the next break can alert again
+  }
+
+  chrome.alarms.clear(A.FORGOT); // punches exist today
+  await updateBadge();
+}
+
+async function handlePresence(msg) {
+  const settings = await settingsNow();
+  if (!settings.notifyForgotPunch || !msg || msg.date !== ST.dateKey(new Date())) return;
+  await chrome.storage.local.set({ presence: { date: msg.date, at: Date.now(), shiftStartAt: msg.shiftStartAt, profileName: msg.profileName } });
+  const due = msg.shiftStartAt + settings.lateGraceMinutes * 60 * 1000;
+  if (due <= Date.now()) await fire('forgot');
+  else scheduleAt(A.FORGOT, due);
+}
+
+/** Show a notification if it still applies and was not shown yet. */
+async function fire(kind, opts) {
+  const settings = await settingsNow();
+  const now = Date.now();
+
+  if (kind === 'forgot') {
+    const { presence } = await chrome.storage.local.get('presence');
+    const today = ST.dateKey(new Date());
+    const live = await getLiveState();
+    if (!presence || presence.date !== today || now - presence.at > 30 * 60 * 1000) return;
+    if (live && live.date === today) return; // punched in meanwhile
+    const f = await flags(today);
+    if (f.forgot) return;
+    const d = new Date(presence.shiftStartAt);
+    const time = d.toLocaleTimeString(I18N.locale(), { hour: 'numeric', minute: '2-digit', hour12: settings.timeFormat !== '24' });
+    if (await notify('forgot', t('notify.forgot.title'), t('notify.forgot.body', { profile: presence.profileName, time }))) await setFlag(today, 'forgot');
+    return;
+  }
+
+  const state = await getLiveState();
+  if (!state) return;
+  const f = await flags(state.date);
+
+  if (kind === 'reminder' || kind === 'snooze') {
+    if (!settings.notifyReminder || state.status !== 'working') return;
+    if (kind === 'reminder' && f.reminder) return;
+    const mins = Math.max(1, Math.round((state.logoutAt - now) / 60000));
+    const ok = await notify('reminder', t('notify.reminder.title', { mins }), t('notify.reminder.body', { time: state.labels.logout }),
+      [{ title: t('notify.snooze5') }, { title: t('notify.snooze10') }]);
+    if (ok) await setFlag(state.date, 'reminder');
+  } else if (kind === 'done') {
+    if (!settings.notifyDone || f.done) return;
+    if (state.status !== 'done' && state.logoutAt > now + 30 * 1000) return;
+    if (await notify('done', t('notify.done.title'), t('notify.done.body', { profile: state.profileName, time: state.labels.logout }))) await setFlag(state.date, 'done');
+  } else if (kind === 'break') {
+    if (!settings.notifyBreak || state.status !== 'break' || f.break) return;
+    if (await notify('break', t('notify.breakOver.title'), t('notify.breakOver.body', { allowed: fmtShort(state.allowedBreakSec) }))) await setFlag(state.date, 'break');
+  } else if (kind === 'nudge') {
+    if (!settings.notifyBreakNudge || state.status !== 'break' || !state.breakStartAt) return;
+    if (f.nudgeFor === state.breakStartAt) return; // once per break
+    const mins = Math.round((now - state.breakStartAt) / 60000);
+    if (await notify('nudge', t('notify.nudge.title', { mins }), t('notify.nudge.body', { time: state.labels.logout }))) await setFlag(state.date, 'nudgeFor', state.breakStartAt);
+  }
 }
 
 /* -------------------------------- events --------------------------------- */
 
-chrome.runtime.onInstalled.addListener(async () => {
-  // Write defaults for any missing settings so every page sees the same values.
-  const stored = await chrome.storage.sync.get(null);
-  await chrome.storage.sync.set(D.withDefaults(stored));
-  chrome.alarms.create(ALARM_BADGE, { periodInMinutes: 1 });
+function ensureBadgeAlarm() {
+  chrome.alarms.get(A.BADGE).then((a) => { if (!a) chrome.alarms.create(A.BADGE, { periodInMinutes: 1 }); }).catch(() => {});
+}
+
+chrome.runtime.onInstalled.addListener(async (details) => {
+  // Runs the v1 -> v2 migration (sync and local) and writes defaults.
+  const settings = await ST.loadSettings();
+  await chrome.storage.sync.set(settings);
+  await ST.loadLocal();
+  ensureBadgeAlarm();
   await updateBadge();
+  if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('src/options/options.html#welcome') });
 });
 
-chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create(ALARM_BADGE, { periodInMinutes: 1 });
-  updateBadge();
-});
+chrome.runtime.onStartup.addListener(() => { ensureBadgeAlarm(); updateBadge(); });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === ALARM_BADGE) updateBadge();
-  else if (alarm.name === ALARM_REMINDER) fire('reminder');
-  else if (alarm.name === ALARM_DONE) fire('done').then(updateBadge);
-  else if (alarm.name === ALARM_BREAK) fire('break');
+  const map = { [A.REMINDER]: 'reminder', [A.SNOOZE]: 'snooze', [A.DONE]: 'done', [A.BREAK]: 'break', [A.NUDGE]: 'nudge', [A.FORGOT]: 'forgot' };
+  if (alarm.name === A.BADGE) updateBadge();
+  else if (map[alarm.name]) fire(map[alarm.name]).then(updateBadge).catch(() => {});
 });
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!msg || typeof msg.type !== 'string') return false;
-  if (msg.type === 'state') {
-    handleState(msg.state).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }));
-    return true;
-  }
-  if (msg.type === 'openOptions') {
-    chrome.runtime.openOptionsPage();
-    sendResponse({ ok: true });
-    return false;
-  }
-  return false;
-});
-
-chrome.storage.onChanged.addListener((changes, area) => {
-  // Turning a notification off cancels its pending alarm right away.
-  if (area !== 'sync') return;
-  if (changes.notifyReminder && changes.notifyReminder.newValue === false) chrome.alarms.clear(ALARM_REMINDER);
-  if (changes.notifyDone && changes.notifyDone.newValue === false) chrome.alarms.clear(ALARM_DONE);
-  if (changes.notifyBreak && changes.notifyBreak.newValue === false) chrome.alarms.clear(ALARM_BREAK);
-});
-
-// Make sure the badge alarm exists even if the worker was restarted.
-chrome.alarms.get(ALARM_BADGE).then((a) => {
-  if (!a) chrome.alarms.create(ALARM_BADGE, { periodInMinutes: 1 });
+chrome.notifications.onButtonClicked.addListener((id, index) => {
+  if (!id.startsWith('reminder:')) return;
+  const minutes = index === 0 ? 5 : 10;
+  chrome.alarms.create(A.SNOOZE, { when: Date.now() + minutes * 60 * 1000 });
+  chrome.notifications.clear(id);
 });
 
 chrome.notifications.onClicked.addListener((id) => {
@@ -259,6 +297,38 @@ chrome.notifications.onClicked.addListener((id) => {
     if (tabs[0]) {
       chrome.tabs.update(tabs[0].id, { active: true });
       chrome.windows.update(tabs[0].windowId, { focused: true });
+    } else {
+      chrome.tabs.create({ url: ST.ATTENDANCE_URL });
     }
   }).catch(() => {});
 });
+
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== 'toggle-card') return;
+  const settings = await ST.loadSettings();
+  await chrome.storage.sync.set({ showCard: !settings.showCard });
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || typeof msg.type !== 'string') return false;
+  const done = () => sendResponse({ ok: true });
+  const fail = () => sendResponse({ ok: false });
+  if (msg.type === 'state') { handleState(msg.state).then(done, fail); return true; }
+  if (msg.type === 'presence') { handlePresence(msg).then(done, fail); return true; }
+  if (msg.type === 'calendar') { mergeCalendar(msg.days).then(done, fail); return true; }
+  if (msg.type === 'openOptions') { chrome.runtime.openOptionsPage(); done(); return false; }
+  return false;
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync') return;
+  const off = (k) => changes[k] && changes[k].newValue === false;
+  if (off('notifyReminder')) { chrome.alarms.clear(A.REMINDER); chrome.alarms.clear(A.SNOOZE); }
+  if (off('notifyDone')) chrome.alarms.clear(A.DONE);
+  if (off('notifyBreak')) chrome.alarms.clear(A.BREAK);
+  if (off('notifyBreakNudge')) chrome.alarms.clear(A.NUDGE);
+  if (off('notifyForgotPunch')) chrome.alarms.clear(A.FORGOT);
+  if (changes.timeFormat || changes.language) updateBadge();
+});
+
+ensureBadgeAlarm();

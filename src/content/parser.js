@@ -93,7 +93,7 @@
    * }}
    */
   function parseAttendanceText(text) {
-    const result = { found: false, punches: [], isToday: false, logCount: null, shift: null };
+    const result = { found: false, punches: [], isToday: false, logCount: null, shift: null, dayStatus: null };
     if (!text) return result;
 
     const idx = text.search(/Punch\s*logs/i);
@@ -109,7 +109,59 @@
     const before = text.slice(Math.max(0, idx - 1500), idx);
     result.shift = parseShiftInfo(before);
     result.isToday = detectToday(before);
+    result.dayStatus = parseDayStatus(before);
     return result;
+  }
+
+  /**
+   * Leave / holiday / weekly-off marker shown for the selected day, close to
+   * the punch logs. Calendar legends further up the page are ignored because
+   * only short standalone lines in the last few lines are considered.
+   * @returns {'leave'|'holiday'|'weekoff'|'absent'|null}
+   */
+  function parseDayStatus(textBeforePunchLogs) {
+    const lines = (textBeforePunchLogs || '').split(/\n+/).map((l) => l.trim()).filter(Boolean).slice(-8);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const l = lines[i];
+      if (l.length > 40) continue;
+      if (/^(on\s+)?leave\b|\bleave\s*(approved|applied)?$/i.test(l) && !/apply/i.test(l)) return 'leave';
+      if (/^(public\s+|national\s+|optional\s+)?holiday\b/i.test(l)) return 'holiday';
+      if (/^(weekly\s*off|week\s*off|wo)$/i.test(l)) return 'weekoff';
+      if (/^absent$/i.test(l)) return 'absent';
+    }
+    return null;
+  }
+
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+  /** First "December 2026" / "Dec 2026" on the page -> {month: 0-11, year}. */
+  function parseMonthLabel(text) {
+    const m = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[\s,'-]*(\d{4})\b/i.exec(text || '');
+    if (!m) return null;
+    return { month: MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()), year: Number(m[2]) };
+  }
+
+  /**
+   * Parse calendar day cells. Each text is one cell's innerText,
+   * e.g. "7\nP\n08h 10m" or "25 H".
+   * @returns {{day:number, status:string|null, sec:number}[]}
+   */
+  function parseCalendarCells(cellTexts) {
+    const out = [];
+    for (const raw of cellTexts || []) {
+      const t = String(raw).replace(/\s+/g, ' ').trim();
+      const d = /^(\d{1,2})\b/.exec(t);
+      if (!d || Number(d[1]) < 1 || Number(d[1]) > 31) continue;
+      const rest = t.slice(d[0].length);
+      const st = /\b(P|A|H|WO|L|HD|PH|LOP|CL|SL|EL)\b/.exec(rest);
+      const hm = /(\d{1,3})\s*h\s*(\d{1,2})\s*m/i.exec(rest);
+      out.push({
+        day: Number(d[1]),
+        status: st ? st[1] : null,
+        sec: hm ? Number(hm[1]) * 3600 + Number(hm[2]) * 60 : 0
+      });
+    }
+    return out;
   }
 
   /** Find the last shift description in a block of text. */
@@ -177,6 +229,9 @@
     parseShiftInfo,
     parseShiftDuration,
     parseMonthHours,
+    parseDayStatus,
+    parseMonthLabel,
+    parseCalendarCells,
     detectToday,
     parseClock,
     toDaySeconds

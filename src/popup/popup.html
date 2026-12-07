@@ -1,62 +1,92 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Akrivia Logout &amp; Break Calculator</title>
+  <title data-i18n="app.fullName">Akrivia Logout &amp; Break Calculator</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../ui/components.css">
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
-  <main class="popup">
-    <header>
-      <div class="brand">
-        <img src="../../icons/icon48.png" alt="">
-        <div>
-          <h1>Logout Calculator</h1>
-          <p id="today-date"></p>
-        </div>
+<body class="alc-page">
+  <main class="pp">
+    <header class="pp-head">
+      <img src="../../icons/icon48.png" alt="" width="28" height="28">
+      <div class="pp-brand">
+        <h1 data-i18n="app.name">Logout Calculator</h1>
+        <p id="today-date"></p>
       </div>
-      <span class="chip" id="status-chip" data-status="none">No data</span>
+      <span class="alc-chip" id="chip" data-tone="idle"><span id="chip-text" data-i18n="status.unknown">No data</span></span>
     </header>
 
-    <section class="card" id="summary" aria-labelledby="summary-label" hidden>
-      <div class="hero-row">
-        <div>
-          <div class="eyebrow" id="summary-label">Expected logout</div>
-          <div class="big" id="logout">--:--</div>
+    <section class="pp-card" id="today" aria-labelledby="today-label" hidden>
+      <div class="pp-hero">
+        <div id="ring-slot"></div>
+        <div class="pp-hero-text">
+          <span class="alc-label" id="today-label" data-i18n="hero.label.working">Expected logout</span>
+          <span class="pp-time alc-num" id="logout">--:--</span>
+          <span class="pp-sentence" id="sentence" aria-live="polite"></span>
         </div>
       </div>
-      <div class="countdown" id="countdown" aria-live="polite"></div>
-      <div class="progress" role="progressbar" aria-label="Progress toward target" aria-valuemin="0" aria-valuemax="100" id="progress"><span id="progress-bar" style="width:0%"></span></div>
-      <div class="stats">
-        <div><div class="k">First In</div><div class="v" id="first-in">--</div></div>
-        <div><div class="k">Worked</div><div class="v" id="worked">--</div></div>
-        <div><div class="k">Break</div><div class="v" id="break">--</div></div>
+      <div class="alc-tiles pp-stats">
+        <div class="alc-tile"><div class="alc-tile-k" data-i18n="tile.firstIn">First in</div><div class="alc-tile-v" id="first-in">--</div></div>
+        <div class="alc-tile"><div class="alc-tile-k" data-i18n="tile.worked">Worked</div><div class="alc-tile-v" id="worked">--</div></div>
+        <div class="alc-tile"><div class="alc-tile-k" data-i18n="tile.break">Break</div><div class="alc-tile-v" id="break">--</div></div>
       </div>
     </section>
 
-    <section class="card empty" id="empty">
-      <strong>No live data for today</strong>
-      <p>Open your Akrivia attendance page to see today's logout time.</p>
-      <button class="btn" type="button" id="open-akrivia">Open attendance page</button>
+    <section class="pp-card pp-empty" id="no-live">
+      <strong data-i18n="popup.noLive.title">No live data for today</strong>
+      <p data-i18n="popup.noLive.text">Open your Akrivia attendance page to see today's logout time.</p>
     </section>
 
-    <section class="card" aria-labelledby="history-title">
-      <h2 id="history-title">Last 7 days</h2>
-      <table id="history" hidden>
-        <thead><tr><th scope="col">Day</th><th scope="col">In</th><th scope="col">Worked</th><th scope="col">Break</th><th scope="col">Logout</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p id="history-empty" class="muted">History builds up as you use the extension.</p>
+    <nav class="pp-actions" aria-label="Quick actions">
+      <button class="alc-btn is-ghost" type="button" id="act-card"><span class="ico" data-icon="eye"></span><span id="act-card-text"></span></button>
+      <button class="alc-btn is-ghost" type="button" id="act-copy"><span class="ico" data-icon="copy"></span><span data-i18n="action.copy">Copy summary</span></button>
+      <button class="alc-btn is-ghost" type="button" id="act-open"><span class="ico" data-icon="external"></span><span data-i18n="action.attendance">Attendance</span></button>
+    </nav>
+
+    <section class="pp-card" aria-labelledby="week-title">
+      <div class="pp-row">
+        <h2 class="alc-label" id="week-title" data-i18n="section.week">This week</h2>
+        <span class="pp-carry" id="week-carry"></span>
+      </div>
+      <div class="pp-week-text alc-num" id="week-text"></div>
+      <div class="alc-bar" id="week-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="week-title"><span style="width:0%"></span></div>
+      <div id="week-chart" class="pp-chart"></div>
     </section>
 
-    <div class="row-actions">
-      <button class="btn ghost" type="button" id="toggle-card"></button>
-      <button class="btn" type="button" id="open-options">Settings</button>
-    </div>
+    <section class="pp-card" aria-labelledby="hist-title">
+      <div class="pp-row">
+        <h2 class="alc-label" id="hist-title" data-i18n="popup.history">History</h2>
+        <div class="pp-export">
+          <button class="alc-btn is-ghost pp-sm" type="button" id="export-csv" data-i18n-title="popup.exportCsv" title="Export CSV"><span class="ico" data-icon="download"></span>CSV</button>
+          <button class="alc-btn is-ghost pp-sm" type="button" id="export-json" data-i18n-title="popup.exportJson" title="Export JSON"><span class="ico" data-icon="download"></span>JSON</button>
+        </div>
+      </div>
+      <div class="alc-seg-ctl pp-filters" role="radiogroup" data-i18n-aria="popup.filter" aria-label="Filter history">
+        <label><input type="radio" name="filter" value="all" checked><span data-i18n="popup.filter.all">All</span></label>
+        <label><input type="radio" name="filter" value="below"><span data-i18n="popup.filter.below">Below target</span></label>
+        <label><input type="radio" name="filter" value="met"><span data-i18n="popup.filter.met">Met</span></label>
+        <label><input type="radio" name="filter" value="irregular"><span data-i18n="popup.filter.irregular">Flags</span></label>
+      </div>
+      <div class="pp-hist" id="hist" role="list" aria-labelledby="hist-title"></div>
+      <p class="alc-muted pp-hist-empty" id="hist-empty" data-i18n="popup.historyEmpty">History builds up as you use the extension.</p>
+    </section>
+
+    <footer class="pp-foot">
+      <button class="alc-btn is-secondary" type="button" id="open-options"><span class="ico" data-icon="settings"></span><span data-i18n="popup.settings">All settings</span></button>
+      <span class="alc-muted" id="version"></span>
+    </footer>
   </main>
-  <script src="../shared/defaults.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/icons.js"></script>
   <script src="../content/calculator.js"></script>
+  <script src="../content/insights.js"></script>
+  <script src="../ui/dom.js"></script>
+  <script src="../ui/ring.js"></script>
+  <script src="../ui/weekchart.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

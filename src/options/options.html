@@ -1,161 +1,336 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Settings - Akrivia Logout &amp; Break Calculator</title>
-  <link rel="stylesheet" href="../popup/popup.css">
+  <title data-i18n="options.title">Settings - Akrivia Logout &amp; Break Calculator</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../ui/components.css">
+  <link rel="stylesheet" href="options.css">
 </head>
-<body>
-  <main class="options">
-    <header>
-      <div class="brand">
-        <img src="../../icons/icon48.png" alt="">
+<body class="alc-page">
+  <a class="op-skip alc-btn" href="#main" data-i18n="options.skip">Skip to settings</a>
+  <div class="op">
+    <aside class="op-nav">
+      <div class="op-brand">
+        <img src="../../icons/icon48.png" alt="" width="32" height="32">
         <div>
-          <h1>Logout &amp; Break Calculator</h1>
-          <p>Settings are saved automatically and synced with your Chrome profile.</p>
+          <strong data-i18n="app.name">Logout Calculator</strong>
+          <span class="alc-muted" id="nav-version"></span>
         </div>
       </div>
-    </header>
+      <nav aria-label="Settings sections">
+        <a href="#general"><span class="ico" data-icon="settings"></span><span data-i18n="options.nav.general">General</span></a>
+        <a href="#profiles"><span class="ico" data-icon="user"></span><span data-i18n="options.nav.profiles">Shift profiles</span></a>
+        <a href="#breaks"><span class="ico" data-icon="coffee"></span><span data-i18n="options.nav.breaks">Breaks</span></a>
+        <a href="#reminders"><span class="ico" data-icon="bell"></span><span data-i18n="options.nav.reminders">Reminders</span></a>
+        <a href="#appearance"><span class="ico" data-icon="sun"></span><span data-i18n="options.nav.appearance">Appearance</span></a>
+        <a href="#data"><span class="ico" data-icon="download"></span><span data-i18n="options.nav.data">Data</span></a>
+        <a href="#about"><span class="ico" data-icon="info"></span><span data-i18n="options.nav.about">About</span></a>
+      </nav>
+    </aside>
 
-    <form id="form" novalidate>
-      <section class="card" aria-labelledby="h-work">
-        <h2 id="h-work">Work targets</h2>
+    <main class="op-main" id="main" tabindex="-1">
+      <p class="op-lead alc-muted" data-i18n="options.lead">Changes save automatically and sync with your Chrome profile.</p>
 
-        <div class="field">
-          <div class="label" id="l-mode">Calculation mode
-            <small>Net: required work excluding breaks. Gross: shift length from first In, plus any break beyond the allowance.</small>
+      <!-- General -->
+      <section class="op-sec" id="general" aria-labelledby="h-general">
+        <h2 id="h-general" data-i18n="options.nav.general">General</h2>
+        <div class="op-card">
+          <div class="op-field">
+            <label for="activeProfileId"><span data-i18n="options.activeProfile">Shift profile</span>
+              <small data-i18n="options.activeProfileHint">Auto picks a profile from the shift shown on the page, then by weekday.</small></label>
+            <select class="alc-select" id="activeProfileId" data-key="activeProfileId"></select>
           </div>
-          <div class="seg-ctl" role="radiogroup" aria-labelledby="l-mode">
-            <label><input type="radio" name="mode" value="net"><span>Net</span></label>
-            <label><input type="radio" name="mode" value="gross"><span>Gross shift</span></label>
+          <div class="op-field">
+            <div class="op-l" id="l-days"><span data-i18n="options.workingDays">Working days</span>
+              <small data-i18n="options.workingDaysHint">Used for the weekly target and the week chart.</small></div>
+            <div class="op-days" role="group" aria-labelledby="l-days" id="working-days"></div>
           </div>
-        </div>
-
-        <div class="field">
-          <div class="label" id="l-required">Required work (net)
-            <small>Work time needed per day, not counting breaks.</small>
+          <div class="op-field">
+            <div class="op-l" id="l-weekly"><span data-i18n="options.weeklyTarget">Weekly target</span>
+              <small id="weekly-hint"></small></div>
+            <div class="op-dur" role="group" aria-labelledby="l-weekly">
+              <input class="alc-input" type="number" min="0" max="168" data-dur="weeklyTargetMinutes" data-part="h" aria-label="Hours"><span>h</span>
+              <input class="alc-input" type="number" min="0" max="59" data-dur="weeklyTargetMinutes" data-part="m" aria-label="Minutes"><span>m</span>
+            </div>
           </div>
-          <div class="duration" role="group" aria-labelledby="l-required">
-            <input type="number" min="0" max="23" data-dur="requiredMinutes" data-part="h" aria-label="Required work hours"> h
-            <input type="number" min="0" max="59" data-dur="requiredMinutes" data-part="m" aria-label="Required work minutes"> m
+          <div class="op-field">
+            <label for="lateGraceMinutes"><span data-i18n="options.lateGrace">Late-in grace time (minutes)</span>
+              <small data-i18n="options.lateGraceHint">Punching in later than shift start + grace shows "Late by …".</small></label>
+            <input class="alc-input" type="number" id="lateGraceMinutes" data-key="lateGraceMinutes" min="0" max="240">
           </div>
-        </div>
-
-        <div class="field">
-          <div class="label" id="l-break">Allowed break
-            <small>Break Left turns red once you go past this.</small>
+          <div class="op-field">
+            <label for="showCard-g"><span data-i18n="options.showCard">Show the floating card on Akrivia</span>
+              <small data-i18n="options.showCardHint">Badge and reminders keep working when it is hidden.</small></label>
+            <span class="alc-switch"><input type="checkbox" id="showCard-g" data-key="showCard"><span></span></span>
           </div>
-          <div class="duration" role="group" aria-labelledby="l-break">
-            <input type="number" min="0" max="23" data-dur="allowedBreakMinutes" data-part="h" aria-label="Allowed break hours"> h
-            <input type="number" min="0" max="59" data-dur="allowedBreakMinutes" data-part="m" aria-label="Allowed break minutes"> m
+          <div class="op-field">
+            <div class="op-l"><span data-i18n="options.shortcut">Keyboard shortcut</span>
+              <small><span data-i18n="options.shortcutHint">Toggle the card:</span> <kbd id="shortcut-key">Alt+Shift+L</kbd></small></div>
+            <button class="alc-btn is-ghost" type="button" id="change-shortcut"><span class="ico" data-icon="keyboard"></span><span data-i18n="options.changeShortcut">Change shortcut</span></button>
           </div>
-        </div>
-
-        <div class="field">
-          <div class="label" id="l-shift">Shift length (gross mode fallback)
-            <small>Used only when the page does not show the shift duration (e.g. "09hrs 30mins").</small>
-          </div>
-          <div class="duration" role="group" aria-labelledby="l-shift">
-            <input type="number" min="0" max="23" data-dur="shiftMinutes" data-part="h" aria-label="Shift hours"> h
-            <input type="number" min="0" max="59" data-dur="shiftMinutes" data-part="m" aria-label="Shift minutes"> m
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="halfDay">Half-day today
-            <small>Uses the half-day target below (always net). Also available on the floating card.</small>
-          </label>
-          <span class="toggle"><input type="checkbox" id="halfDay" name="halfDay"><span></span></span>
-        </div>
-
-        <div class="field">
-          <div class="label" id="l-half">Half-day target</div>
-          <div class="duration" role="group" aria-labelledby="l-half">
-            <input type="number" min="0" max="23" data-dur="halfDayMinutes" data-part="h" aria-label="Half-day hours"> h
-            <input type="number" min="0" max="59" data-dur="halfDayMinutes" data-part="m" aria-label="Half-day minutes"> m
+          <div class="op-field">
+            <label for="language"><span data-i18n="options.language">Language</span>
+              <small data-i18n="options.languageHint">More languages (Hindi, Marathi) can be added in i18n.js.</small></label>
+            <select class="alc-select" id="language" data-key="language"></select>
           </div>
         </div>
       </section>
 
-      <section class="card" aria-labelledby="h-notify">
-        <h2 id="h-notify">Notifications</h2>
-        <div class="field">
-          <label for="notifyReminder">Reminder before logout
-            <small>A heads-up shortly before your expected logout.</small>
-          </label>
-          <span class="toggle"><input type="checkbox" id="notifyReminder" name="notifyReminder"><span></span></span>
+      <!-- Profiles -->
+      <section class="op-sec" id="profiles" aria-labelledby="h-profiles">
+        <div class="op-sec-head">
+          <h2 id="h-profiles" data-i18n="options.nav.profiles">Shift profiles</h2>
+          <div class="op-actions">
+            <button class="alc-btn is-ghost" type="button" id="reset-profiles"><span class="ico" data-icon="refresh"></span><span data-i18n="options.resetProfiles">Restore built-in</span></button>
+            <button class="alc-btn" type="button" id="add-profile"><span class="ico" data-icon="plus"></span><span data-i18n="options.addProfile">Add profile</span></button>
+          </div>
         </div>
-        <div class="field">
-          <label for="reminderMinutes">Remind me this many minutes before</label>
-          <input type="number" id="reminderMinutes" name="reminderMinutes" min="1" max="120">
-        </div>
-        <div class="field">
-          <label for="notifyDone">Target completed
-            <small>"Target completed - you can log out".</small>
-          </label>
-          <span class="toggle"><input type="checkbox" id="notifyDone" name="notifyDone"><span></span></span>
-        </div>
-        <div class="field">
-          <label for="notifyBreak">Break limit reached
-            <small>While you are on a break and pass the allowance.</small>
-          </label>
-          <span class="toggle"><input type="checkbox" id="notifyBreak" name="notifyBreak"><span></span></span>
+        <p class="alc-muted op-note" data-i18n="options.profilesHint">The first profile sets the daily target used for the weekly target. "Match" is a word from the page's shift name (e.g. "night").</p>
+        <div id="profile-list" class="op-profiles"></div>
+      </section>
+
+      <!-- Breaks -->
+      <section class="op-sec" id="breaks" aria-labelledby="h-breaks">
+        <h2 id="h-breaks" data-i18n="options.nav.breaks">Breaks</h2>
+        <div class="op-card">
+          <div class="op-field op-field-top">
+            <div class="op-l"><span data-i18n="options.allowedBreaks">Allowed break per profile (minutes)</span>
+              <small data-i18n="options.allowedBreaksHint">Break Left turns red once you go past it.</small></div>
+            <div id="break-allowances" class="op-allow"></div>
+          </div>
+          <div class="op-field">
+            <label for="accidentalPunchSeconds"><span data-i18n="options.accidental">Accidental punch threshold (seconds)</span>
+              <small data-i18n="options.accidentalHint">Punches closer than this are flagged as possibly accidental. 0 turns the check off.</small></label>
+            <input class="alc-input" type="number" id="accidentalPunchSeconds" data-key="accidentalPunchSeconds" min="0" max="600">
+          </div>
         </div>
       </section>
 
-      <section class="card" aria-labelledby="h-look">
-        <h2 id="h-look">Appearance</h2>
-        <div class="field">
-          <label for="theme">Theme</label>
-          <select id="theme" name="theme">
-            <option value="auto">Auto (match system)</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </div>
-        <div class="field">
-          <div class="label" id="l-fmt">Time format</div>
-          <div class="seg-ctl" role="radiogroup" aria-labelledby="l-fmt">
-            <label><input type="radio" name="timeFormat" value="12"><span>12-hour</span></label>
-            <label><input type="radio" name="timeFormat" value="24"><span>24-hour</span></label>
+      <!-- Reminders -->
+      <section class="op-sec" id="reminders" aria-labelledby="h-reminders">
+        <h2 id="h-reminders" data-i18n="options.nav.reminders">Reminders</h2>
+        <div class="op-card">
+          <div class="op-field">
+            <label for="notifyReminder"><span data-i18n="options.notifyReminder">Before logout</span>
+              <small data-i18n="options.notifyReminderHint">Includes Snooze 5 / 10 min buttons.</small></label>
+            <div class="op-inline">
+              <input class="alc-input" type="number" id="reminderMinutes" data-key="reminderMinutes" min="1" max="120" aria-label="Minutes before logout"><span class="alc-muted" data-i18n="options.minBefore">min before</span>
+              <span class="alc-switch"><input type="checkbox" id="notifyReminder" data-key="notifyReminder"><span></span></span>
+            </div>
           </div>
-        </div>
-        <div class="field">
-          <label for="showCard">Show floating card on Akrivia
-            <small>Badge and notifications keep working when hidden.</small>
-          </label>
-          <span class="toggle"><input type="checkbox" id="showCard" name="showCard"><span></span></span>
-        </div>
-        <div class="field">
-          <div class="label">Card position
-            <small>Move the card back to the bottom-right corner.</small>
+          <div class="op-field">
+            <label for="notifyDone"><span data-i18n="options.notifyDone">Target completed</span>
+              <small data-i18n="options.notifyDoneHint">"Target completed — you can log out".</small></label>
+            <span class="alc-switch"><input type="checkbox" id="notifyDone" data-key="notifyDone"><span></span></span>
           </div>
-          <button class="btn ghost" type="button" id="reset-position">Reset position</button>
+          <div class="op-field">
+            <label for="notifyBreak"><span data-i18n="options.notifyBreak">Break over limit</span>
+              <small data-i18n="options.notifyBreakHint">While you are on a break past the allowance.</small></label>
+            <span class="alc-switch"><input type="checkbox" id="notifyBreak" data-key="notifyBreak"><span></span></span>
+          </div>
+          <div class="op-field">
+            <label for="notifyBreakNudge"><span data-i18n="options.notifyNudge">Long break nudge</span>
+              <small data-i18n="options.notifyNudgeHint">"You've been on break 20 min".</small></label>
+            <div class="op-inline">
+              <input class="alc-input" type="number" id="breakNudgeMinutes" data-key="breakNudgeMinutes" min="1" max="240" aria-label="Nudge after minutes"><span class="alc-muted" data-i18n="options.min">min</span>
+              <span class="alc-switch"><input type="checkbox" id="notifyBreakNudge" data-key="notifyBreakNudge"><span></span></span>
+            </div>
+          </div>
+          <div class="op-field">
+            <label for="notifyForgotPunch"><span data-i18n="options.notifyForgot">Forgot to punch in</span>
+              <small data-i18n="options.notifyForgotHint">When you open Akrivia after shift start + grace with no punch today.</small></label>
+            <span class="alc-switch"><input type="checkbox" id="notifyForgotPunch" data-key="notifyForgotPunch"><span></span></span>
+          </div>
+          <div class="op-field">
+            <label for="quietHoursEnabled"><span data-i18n="options.quiet">Quiet hours</span>
+              <small data-i18n="options.quietHint">No notifications in this window.</small></label>
+            <div class="op-inline">
+              <input class="alc-input" type="time" data-key="quietStartMin" data-kind="time" aria-label="Quiet hours start">
+              <span class="alc-muted">&ndash;</span>
+              <input class="alc-input" type="time" data-key="quietEndMin" data-kind="time" aria-label="Quiet hours end">
+              <span class="alc-switch"><input type="checkbox" id="quietHoursEnabled" data-key="quietHoursEnabled"><span></span></span>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section class="card" aria-labelledby="h-data">
-        <h2 id="h-data">Data</h2>
-        <div class="field">
-          <div class="label">Reset settings
-            <small>Restore every setting above to its default.</small>
+      <!-- Appearance -->
+      <section class="op-sec" id="appearance" aria-labelledby="h-appearance">
+        <h2 id="h-appearance" data-i18n="options.nav.appearance">Appearance</h2>
+        <div class="op-split">
+          <div class="op-card">
+            <div class="op-field op-field-col">
+              <div class="op-l" id="l-theme" data-i18n="options.theme">Theme</div>
+              <div class="alc-seg-ctl" role="radiogroup" aria-labelledby="l-theme">
+                <label><input type="radio" name="theme" value="auto" data-key="theme"><span data-i18n="theme.auto">Auto</span></label>
+                <label><input type="radio" name="theme" value="light" data-key="theme"><span data-i18n="theme.light">Light</span></label>
+                <label><input type="radio" name="theme" value="dark" data-key="theme"><span data-i18n="theme.dark">Dark</span></label>
+              </div>
+            </div>
+            <div class="op-field op-field-col">
+              <div class="op-l" id="l-fmt" data-i18n="options.timeFormat">Time format</div>
+              <div class="alc-seg-ctl" role="radiogroup" aria-labelledby="l-fmt">
+                <label><input type="radio" name="timeFormat" value="12" data-key="timeFormat"><span data-i18n="options.12h">12-hour</span></label>
+                <label><input type="radio" name="timeFormat" value="24" data-key="timeFormat"><span data-i18n="options.24h">24-hour</span></label>
+              </div>
+            </div>
+            <div class="op-field op-field-col">
+              <div class="op-l" id="l-density" data-i18n="options.density">Card density</div>
+              <div class="alc-seg-ctl" role="radiogroup" aria-labelledby="l-density">
+                <label><input type="radio" name="defaultDensity" value="expanded" data-key="defaultDensity"><span data-i18n="density.expanded">Expanded</span></label>
+                <label><input type="radio" name="defaultDensity" value="compact" data-key="defaultDensity"><span data-i18n="density.compact">Compact</span></label>
+                <label><input type="radio" name="defaultDensity" value="pill" data-key="defaultDensity"><span data-i18n="density.pill">Pill</span></label>
+              </div>
+            </div>
+            <div class="op-field">
+              <label for="snapToCorner"><span data-i18n="options.snap">Snap to corners</span>
+                <small data-i18n="options.snapHint">Dragging drops the card into the nearest corner.</small></label>
+              <span class="alc-switch"><input type="checkbox" id="snapToCorner" data-key="snapToCorner"><span></span></span>
+            </div>
+            <div class="op-field">
+              <label for="avoidButtons"><span data-i18n="options.avoid">Don't cover Akrivia's buttons</span>
+                <small data-i18n="options.avoidHint">Moves to a free corner if a primary button is underneath.</small></label>
+              <span class="alc-switch"><input type="checkbox" id="avoidButtons" data-key="avoidButtons"><span></span></span>
+            </div>
+            <div class="op-field">
+              <div class="op-l"><span data-i18n="options.position">Card position</span>
+                <small data-i18n="options.positionHint">Move the card back to the bottom-right corner.</small></div>
+              <button class="alc-btn is-ghost" type="button" id="reset-position" data-i18n="options.resetPosition">Reset position</button>
+            </div>
           </div>
-          <button class="btn ghost" type="button" id="reset-settings">Restore defaults</button>
-        </div>
-        <div class="field">
-          <div class="label">History
-            <small>Daily summaries stored on this computer (last 45 days).</small>
+          <div class="op-preview" aria-label="Live preview of the card">
+            <span class="alc-label" data-i18n="options.preview">Live preview</span>
+            <div id="preview"></div>
           </div>
-          <button class="btn danger" type="button" id="clear-history">Clear history</button>
         </div>
       </section>
+
+      <!-- Data -->
+      <section class="op-sec" id="data" aria-labelledby="h-data">
+        <h2 id="h-data" data-i18n="options.nav.data">Data</h2>
+        <div class="op-card">
+          <div class="op-field">
+            <div class="op-l"><span data-i18n="options.exportHistory">Export history</span>
+              <small id="history-count"></small></div>
+            <div class="op-actions">
+              <button class="alc-btn is-ghost" type="button" id="export-csv"><span class="ico" data-icon="download"></span>CSV</button>
+              <button class="alc-btn is-ghost" type="button" id="export-json"><span class="ico" data-icon="download"></span>JSON</button>
+            </div>
+          </div>
+          <div class="op-field">
+            <div class="op-l"><span data-i18n="options.backup">Back up settings</span>
+              <small data-i18n="options.backupHint">Save all settings and profiles as a JSON file, or restore one.</small></div>
+            <div class="op-actions">
+              <button class="alc-btn is-ghost" type="button" id="backup"><span class="ico" data-icon="download"></span><span data-i18n="options.backupBtn">Back up</span></button>
+              <button class="alc-btn is-ghost" type="button" id="restore"><span class="ico" data-icon="upload"></span><span data-i18n="options.restoreBtn">Restore</span></button>
+              <input type="file" id="restore-file" accept="application/json,.json" hidden>
+            </div>
+          </div>
+          <div class="op-field">
+            <div class="op-l"><span data-i18n="options.clearHistory">Clear history</span>
+              <small data-i18n="options.clearHistoryHint">Deletes stored daily summaries on this computer.</small></div>
+            <button class="alc-btn is-danger" type="button" id="clear-history"><span class="ico" data-icon="trash"></span><span data-i18n="options.clear">Clear</span></button>
+          </div>
+          <div class="op-field">
+            <div class="op-l"><span data-i18n="options.reset">Reset to defaults</span>
+              <small data-i18n="options.resetHint">Restores every setting and the built-in profiles.</small></div>
+            <button class="alc-btn is-danger" type="button" id="reset-all"><span class="ico" data-icon="refresh"></span><span data-i18n="options.resetBtn">Reset</span></button>
+          </div>
+          <div class="op-field">
+            <label for="debug"><span data-i18n="options.debug">Debug logging</span>
+              <small data-i18n="options.debugHint">Writes [ALC] messages to the page console. Leave off normally.</small></label>
+            <span class="alc-switch"><input type="checkbox" id="debug" data-key="debug"><span></span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section class="op-sec" id="about" aria-labelledby="h-about">
+        <h2 id="h-about" data-i18n="options.nav.about">About</h2>
+        <div class="op-card op-about">
+          <p><strong data-i18n="app.fullName">Akrivia Logout &amp; Break Calculator</strong> <span id="about-version" class="alc-muted"></span></p>
+          <p data-i18n="options.privacy">Everything runs locally in your browser. No servers, no analytics, no external fonts or CDNs. Your data never leaves this computer (settings sync through your own Chrome profile).</p>
+          <h3 data-i18n="options.permissions">Permissions</h3>
+          <ul>
+            <li><code>storage</code> &mdash; <span data-i18n="options.perm.storage">settings, card position and your history.</span></li>
+            <li><code>alarms</code> &mdash; <span data-i18n="options.perm.alarms">the badge countdown and scheduled reminders.</span></li>
+            <li><code>notifications</code> &mdash; <span data-i18n="options.perm.notifications">reminder pop-ups.</span></li>
+            <li><code>https://*.akriviahcm.com/*</code> &mdash; <span data-i18n="options.perm.host">read your punch logs on the attendance page. No other site.</span></li>
+          </ul>
+          <div class="op-actions">
+            <button class="alc-btn is-ghost" type="button" id="replay-welcome"><span class="ico" data-icon="sparkle"></span><span data-i18n="options.replayWelcome">Show welcome tour</span></button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="alc-toast op-toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Confirmation dialog -->
+  <dialog class="op-dialog" id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text" class="alc-muted"></p>
+      <div class="op-actions op-dialog-actions">
+        <button class="alc-btn is-ghost" value="cancel" data-i18n="options.cancel">Cancel</button>
+        <button class="alc-btn is-danger" value="ok" id="confirm-ok"></button>
+      </div>
     </form>
+  </dialog>
 
-    <p class="privacy">Everything runs locally in your browser. No data is ever sent anywhere.</p>
-    <div class="saved" id="saved" role="status" aria-live="polite">Saved</div>
-  </main>
-  <script src="../shared/defaults.js"></script>
+  <!-- First-run onboarding -->
+  <dialog class="op-dialog op-welcome" id="welcome" aria-labelledby="welcome-title">
+    <div class="op-steps" aria-hidden="true"><i></i><i></i><i></i></div>
+    <section data-step="1">
+      <div class="op-welcome-ico"><span class="ico" data-icon="clock" data-size="28"></span></div>
+      <h2 id="welcome-title" data-i18n="welcome.1.title">Know exactly when you can leave</h2>
+      <p class="alc-muted" data-i18n="welcome.1.text">The calculator reads your punch logs on Akrivia and shows your break time, worked time and expected logout, live. Everything stays on your computer.</p>
+      <ul class="op-welcome-list">
+        <li><span class="ico" data-icon="check"></span><span data-i18n="welcome.1.a">Live logout time and countdown</span></li>
+        <li><span class="ico" data-icon="coffee"></span><span data-i18n="welcome.1.b">Break tracking with limits and reminders</span></li>
+        <li><span class="ico" data-icon="calendar"></span><span data-i18n="welcome.1.c">Week progress, insights and history</span></li>
+      </ul>
+    </section>
+    <section data-step="2" hidden>
+      <div class="op-welcome-ico"><span class="ico" data-icon="user" data-size="28"></span></div>
+      <h2 data-i18n="welcome.2.title">Set your shift</h2>
+      <p class="alc-muted" data-i18n="welcome.2.text">These are the defaults for your General shift. You can add more profiles later.</p>
+      <div class="op-welcome-form">
+        <label><span data-i18n="welcome.2.start">Shift starts</span><input class="alc-input" type="time" id="w-start"></label>
+        <label><span data-i18n="welcome.2.end">Shift ends</span><input class="alc-input" type="time" id="w-end"></label>
+        <label><span data-i18n="welcome.2.required">Work needed (h:mm)</span><input class="alc-input" type="time" id="w-required"></label>
+        <label><span data-i18n="welcome.2.break">Allowed break (min)</span><input class="alc-input" type="number" id="w-break" min="0" max="600"></label>
+      </div>
+    </section>
+    <section data-step="3" hidden>
+      <div class="op-welcome-ico"><span class="ico" data-icon="densityCompact" data-size="28"></span></div>
+      <h2 data-i18n="welcome.3.title">Where the card lives</h2>
+      <p class="alc-muted" data-i18n="welcome.3.text">On the Attendance page a card appears in the bottom-right corner. Drag it to any corner, switch between Expanded, Compact and Pill, or press Alt+Shift+L to hide it.</p>
+      <div class="op-welcome-demo" aria-hidden="true"><div class="op-demo-page"></div><div class="op-demo-card"></div></div>
+    </section>
+    <div class="op-actions op-dialog-actions">
+      <button class="alc-btn is-ghost" type="button" id="w-back" data-i18n="welcome.back">Back</button>
+      <span class="op-grow"></span>
+      <button class="alc-btn is-ghost" type="button" id="w-skip" data-i18n="welcome.skip">Skip</button>
+      <button class="alc-btn" type="button" id="w-next" data-i18n="welcome.next">Next</button>
+    </div>
+  </dialog>
+
+  <script src="../shared/storage.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/icons.js"></script>
+  <script src="../content/parser.js"></script>
+  <script src="../content/calculator.js"></script>
+  <script src="../content/insights.js"></script>
+  <script src="../content/planner.js"></script>
+  <script src="../ui/dom.js"></script>
+  <script src="../ui/ring.js"></script>
+  <script src="../ui/timeline.js"></script>
+  <script src="../ui/weekchart.js"></script>
+  <script src="../ui/card.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

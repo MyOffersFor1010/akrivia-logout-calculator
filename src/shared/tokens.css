@@ -1,0 +1,163 @@
+/*
+ * Akrivia Logout Calculator - design tokens (v2).
+ *
+ * Used by the content card (inside Shadow DOM, via :host), the popup and the
+ * options page (via :root). Themes switch with data-theme="light|dark" on any
+ * ancestor. Every text/background role pair is checked for WCAG 2.2 AA
+ * (4.5:1) in tests/contrast.test.js, which parses this file.
+ * See DESIGN.md for usage rules.
+ */
+
+:root,
+:host {
+  /* Spacing: 4/8pt grid */
+  --alc-space-1: 4px;
+  --alc-space-2: 8px;
+  --alc-space-3: 12px;
+  --alc-space-4: 16px;
+  --alc-space-5: 20px;
+  --alc-space-6: 24px;
+  --alc-space-8: 32px;
+
+  /* Radius */
+  --alc-radius-sm: 8px;
+  --alc-radius-md: 12px;
+  --alc-radius-lg: 16px;
+  --alc-radius-pill: 999px;
+
+  /* Type */
+  --alc-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --alc-text-11: 11px;
+  --alc-text-12: 12px;
+  --alc-text-13: 13px;
+  --alc-text-14: 14px;
+  --alc-text-16: 16px;
+  --alc-text-20: 20px;
+  --alc-text-28: 28px;
+  --alc-text-40: 40px;
+  --alc-weight-regular: 400;
+  --alc-weight-medium: 500;
+  --alc-weight-semibold: 600;
+  --alc-weight-bold: 700;
+
+  /* Primary scale (600 = brand #5B4FCF) */
+  --alc-primary-50: #f3f1fd;
+  --alc-primary-100: #e6e3fb;
+  --alc-primary-200: #cec8f6;
+  --alc-primary-300: #ada4ef;
+  --alc-primary-400: #8c80e5;
+  --alc-primary-500: #7266da;
+  --alc-primary-600: #5b4fcf;
+  --alc-primary-700: #4a3fb3;
+  --alc-primary-800: #3b3290;
+  --alc-primary-900: #2b2569;
+
+  /* Neutral scale */
+  --alc-gray-0: #ffffff;
+  --alc-gray-25: #fbfbfd;
+  --alc-gray-50: #f6f6fa;
+  --alc-gray-100: #edecf3;
+  --alc-gray-200: #dedce8;
+  --alc-gray-300: #c4c1d3;
+  --alc-gray-400: #9a97ae;
+  --alc-gray-500: #737089;
+  --alc-gray-600: #5a5770;
+  --alc-gray-700: #444157;
+  --alc-gray-800: #2c2a3b;
+  --alc-gray-850: #221f30;
+  --alc-gray-900: #1a1826;
+  --alc-gray-950: #121019;
+
+  /* Motion */
+  --alc-dur-1: 120ms;
+  --alc-dur-2: 200ms;
+  --alc-dur-3: 320ms;
+  --alc-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- Light theme roles (default) ---- */
+  --alc-bg: #ffffff;
+  --alc-surface: #f6f6fa;
+  --alc-surface-raised: #ffffff;
+  --alc-border: #dedce8;
+  --alc-border-strong: #c4c1d3;
+  --alc-text: #1a1826;
+  --alc-text-muted: #5a5770;
+  --alc-accent: #5b4fcf;
+  --alc-accent-hover: #4a3fb3;
+  --alc-accent-soft: #e6e3fb;
+  --alc-on-accent: #ffffff;
+  --alc-success: #157347;
+  --alc-success-soft: #e3f4ea;
+  --alc-warning: #9a4d00;
+  --alc-warning-soft: #fdf0dc;
+  --alc-danger: #c0283a;
+  --alc-danger-soft: #fce8ea;
+  --alc-info: #1d5bbf;
+  --alc-info-soft: #e5eefc;
+  --alc-track: #edecf3;
+  --alc-work-fill: #5b4fcf;
+  --alc-break-fill: #c2700a;
+  --alc-shift-fill: #e6e3fb;
+  --alc-focus: 0 0 0 2px #ffffff, 0 0 0 4px #5b4fcf;
+  --alc-inner-border: inset 0 0 0 1px rgba(26, 24, 38, 0.04);
+  --alc-shadow-1: 0 1px 2px rgba(26, 24, 38, 0.08), 0 1px 3px rgba(26, 24, 38, 0.06);
+  --alc-shadow-2: 0 4px 12px -2px rgba(26, 24, 38, 0.12), 0 2px 4px rgba(26, 24, 38, 0.06);
+  --alc-shadow-3: 0 20px 48px -12px rgba(43, 37, 105, 0.32), 0 6px 16px -4px rgba(26, 24, 38, 0.12);
+  --alc-scrim: rgba(18, 16, 25, 0.45);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --alc-bg: #1a1826;
+  --alc-surface: #221f30;
+  --alc-surface-raised: #2c2a3b;
+  --alc-border: #3a374d;
+  --alc-border-strong: #4d4a63;
+  --alc-text: #f2f1f8;
+  --alc-text-muted: #b3b0c9;
+  --alc-accent: #ada4ef;
+  --alc-accent-hover: #cec8f6;
+  --alc-accent-soft: #2f2a55;
+  --alc-on-accent: #1a1826;
+  --alc-success: #5fd39b;
+  --alc-success-soft: #173528;
+  --alc-warning: #f5b85c;
+  --alc-warning-soft: #3d2c12;
+  --alc-danger: #ff8f99;
+  --alc-danger-soft: #42202a;
+  --alc-info: #8bb8ff;
+  --alc-info-soft: #1c2c4a;
+  --alc-track: #2c2a3b;
+  --alc-work-fill: #8c80e5;
+  --alc-break-fill: #f0a142;
+  --alc-shift-fill: #2f2a55;
+  --alc-focus: 0 0 0 2px #1a1826, 0 0 0 4px #ada4ef;
+  --alc-inner-border: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --alc-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --alc-shadow-2: 0 4px 12px -2px rgba(0, 0, 0, 0.5);
+  --alc-shadow-3: 0 20px 48px -12px rgba(0, 0, 0, 0.7), 0 6px 16px -4px rgba(0, 0, 0, 0.4);
+  --alc-scrim: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :host {
+    --alc-dur-1: 0ms;
+    --alc-dur-2: 0ms;
+    --alc-dur-3: 0ms;
+  }
+}
+
+/* Utility used by every surface */
+.alc-sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -39,6 +39,25 @@ jobs:
           zip -r "$NAME" manifest.json src icons LICENSE README.md -x "*.DS_Store"
           echo "ZIP_NAME=$NAME" >> "$GITHUB_ENV"
 
+      - name: Verify zip contents
+        run: |
+          mkdir -p /tmp/alc-check
+          unzip -q "$ZIP_NAME" -d /tmp/alc-check
+          node -e '
+            const fs = require("fs"); const p = require("path");
+            const dir = "/tmp/alc-check";
+            const m = JSON.parse(fs.readFileSync(p.join(dir, "manifest.json"), "utf8"));
+            const files = new Set([
+              ...Object.values(m.icons || {}),
+              m.action.default_popup, m.options_ui.page, m.background.service_worker,
+              ...m.content_scripts.flatMap((c) => (c.js || []).concat(c.css || [])),
+              ...m.web_accessible_resources.flatMap((w) => w.resources)
+            ]);
+            const missing = [...files].filter((f) => !fs.existsSync(p.join(dir, f)));
+            if (missing.length) { console.error("Missing from zip:", missing); process.exit(1); }
+            console.log("Zip OK:", files.size, "manifest-referenced files present");
+          '
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

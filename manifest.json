@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Akrivia Logout & Break Calculator",
   "short_name": "Logout Calc",
-  "version": "1.0.0",
-  "description": "Live break time, worked time and expected logout time from your Akrivia HCM punch logs. Runs 100% locally.",
+  "version": "2.0.0",
+  "description": "Live break time, worked time and expected logout from your Akrivia HCM punch logs, with insights, reminders and week view. Runs 100% locally.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",
@@ -30,14 +30,31 @@
     "page": "src/options/options.html",
     "open_in_tab": true
   },
+  "commands": {
+    "toggle-card": {
+      "suggested_key": {
+        "default": "Alt+Shift+L",
+        "mac": "Alt+Shift+L"
+      },
+      "description": "Show or hide the floating card"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["https://*.akriviahcm.com/*"],
       "js": [
-        "src/shared/defaults.js",
+        "src/shared/storage.js",
+        "src/shared/i18n.js",
+        "src/shared/icons.js",
         "src/content/parser.js",
         "src/content/calculator.js",
-        "src/content/ui.js",
+        "src/content/insights.js",
+        "src/content/planner.js",
+        "src/ui/dom.js",
+        "src/ui/ring.js",
+        "src/ui/timeline.js",
+        "src/ui/weekchart.js",
+        "src/ui/card.js",
         "src/content/content.js"
       ],
       "run_at": "document_idle",
@@ -46,7 +63,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/content/styles.css"],
+      "resources": ["src/shared/tokens.css", "src/ui/components.css", "src/ui/card.css"],
       "matches": ["https://*.akriviahcm.com/*"]
     }
   ]

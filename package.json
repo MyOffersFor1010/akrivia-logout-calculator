@@ -1,6 +1,6 @@
 {
   "name": "akrivia-logout-calculator",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Chrome extension: live break, worked time and expected logout from Akrivia HCM punch logs. No build step; this file only provides `npm test`.",
   "license": "MIT",
